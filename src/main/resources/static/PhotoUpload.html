@@ -1,27 +1,45 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Title</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nightstar Dev — Photo Upload</title>
 </head>
 <body>
-
-
-<h2>Photo Upload</h2>
-
-<input id="fileupload" type="file" name="fileupload" />
-<button id="upload-button" onclick="uploadFile()"> Upload </button>
-
-<script>
-    async function uploadFile() {
-        let formData = new FormData();
-        formData.append("data", fileupload.files[0]);
-        await fetch('http://localhost:8080/photos', {
-            method: "POST",
-            body: formData
-        }).then(result =>    result.text())
-            .then(text => alert(text));
-    }
-</script>
+  <h1>Photo Upload</h1>
+  <label for="fileupload">JPEG or PNG (maximum 5 MB)</label>
+  <input id="fileupload" type="file" accept="image/jpeg,image/png">
+  <button id="upload-button" type="button">Upload</button>
+  <p id="status" role="status"></p>
+  <script>
+    const input = document.getElementById("fileupload");
+    const button = document.getElementById("upload-button");
+    const status = document.getElementById("status");
+    button.addEventListener("click", async () => {
+      const file = input.files[0];
+      if (!file || file.size === 0 || file.size > 5 * 1024 * 1024) {
+        status.textContent = "Select a non-empty image no larger than 5 MB.";
+        return;
+      }
+      const formData = new FormData();
+      formData.append("data", file);
+      button.disabled = true;
+      status.textContent = "Uploading...";
+      try {
+        const response = await fetch("/photos", { method: "POST", body: formData });
+        if (!response.ok) {
+          status.textContent = "Upload failed (HTTP " + response.status + ").";
+          return;
+        }
+        const photo = await response.json();
+        status.textContent = "Upload complete. Photo ID: " + photo.id;
+        input.value = "";
+      } catch {
+        status.textContent = "Unable to reach the server.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
 </body>
 </html>
