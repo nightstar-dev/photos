@@ -9,6 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.net.URI;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -30,6 +31,21 @@ class PhotosApplicationTests {
   var data=new ByteArrayOutputStream();
   data.write(("--TestBoundary\r\nContent-Disposition: form-data; name=\"data\"; filename=\"test.png\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
   data.write(image);data.write("\r\n--TestBoundary--\r\n".getBytes(StandardCharsets.UTF_8));return data.toByteArray();
+ }
+ @Test void rejectsCorruptAndOversizedImages()throws Exception{
+  var image=new ByteArrayOutputStream();
+  ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"png",image);
+  byte[] png=image.toByteArray();
+  assertEquals(415,send("POST","/photos",A,multipart(Arrays.copyOf(png,png.length-8))).statusCode());
+  byte[] badCrc=png.clone();badCrc[29]^=1;
+  assertEquals(415,send("POST","/photos",A,multipart(badCrc)).statusCode());
+  byte[] appended=Arrays.copyOf(png,png.length+1);
+  assertEquals(415,send("POST","/photos",A,multipart(appended)).statusCode());
+  var jpegOut=new ByteArrayOutputStream();
+  ImageIO.write(new BufferedImage(2,2,BufferedImage.TYPE_INT_RGB),"jpeg",jpegOut);
+  byte[] jpeg=jpegOut.toByteArray();
+  assertEquals(415,send("POST","/photos",A,multipart(Arrays.copyOf(jpeg,jpeg.length-2))).statusCode());
+  assertEquals(413,send("POST","/photos",A,multipart(new byte[5*1024*1024+1])).statusCode());
  }
  @Test void uploadOwnershipAndDeletion()throws Exception{
   assertEquals(401,send("GET","/photos",null,null).statusCode());

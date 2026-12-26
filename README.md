@@ -6,7 +6,7 @@ Local learning project exploring REST uploads, controlled downloads, bounded met
 
 ## Status
 
-Review branch: JPEG/PNG header and dimension checks, size limits, owner-specific tokens and resource access checks, secure attachment headers, local UI, H2 schema and CI tests are implemented in source. Full Spring/H2 integration execution is pending.
+Review branch: JPEG/PNG structural and full decoding checks, size limits, owner-specific tokens and resource access checks, secure attachment headers, local UI, H2 schema and CI tests are implemented in source. The earlier integration test passed in GitHub Actions. Expanded corruption and browser smoke checks require a fresh CI run.
 
 Java 25, Spring Boot 4.0.3 (declared), Spring Data JDBC, H2, Maven Wrapper, HTML and JavaScript.
 
@@ -35,10 +35,10 @@ All photo routes require X-Nightstar-Token: GET /photos (newest 50 metadata only
 
 ## Tests
 
-`./mvnw verify` runs owner isolation, validation, upload/download/delete HTTP checks using an isolated in-memory H2 database and test-only tokens. GitHub Actions defines a Java 25 verification job. Check live job output before claiming passing integration tests.
+`./mvnw verify` runs owner isolation, validation, upload/download/delete HTTP checks using an isolated in-memory H2 database and test-only tokens. GitHub Actions defines a Java 25 verification job. CI also exercises corrupt and oversized images and launches a local browser upload/download/delete smoke test. Check live job output before claiming passing integration tests.
 
 ## Storage and security
 
-Small bounded files remain in H2 BLOBs; listing queries exclude bytes and cap results. Before external deployment add production identity, rate limits, comprehensive image decoding/scanning, storage quotas, streaming/object storage, backups, TLS and operational monitoring. This local token model is not a production authentication system.
+Small bounded files remain in H2 BLOBs; listing queries exclude bytes and cap results. Before external deployment add production identity, rate limits, malware scanning and further decoder resource isolation, storage quotas, streaming/object storage, backups, TLS and operational monitoring. This local token model is not a production authentication system.
 
 No license selected.

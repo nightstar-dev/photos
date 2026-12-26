@@ -14,7 +14,9 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.util.Iterator;
+import java.util.zip.CRC32;
 import java.util.Locale;
 
 @RestController
@@ -81,12 +83,25 @@ public class PhotoController {
                     case "jpeg", "jpg" -> MediaType.IMAGE_JPEG_VALUE;
                     default -> throw invalidImage();
                 };
+                if (MediaType.IMAGE_PNG_VALUE.equals(type)) validatePng(data);
+                else if (data.length < 4 || data[0] != (byte) 0xff || data[1] != (byte) 0xd8
+                        || data[data.length - 2] != (byte) 0xff || data[data.length - 1] != (byte) 0xd9) {
+                    throw invalidImage();
+                }
                 reader.setInput(input, true, true);
+                boolean[] warning = {false};
+                reader.addIIOReadWarningListener((source, message) -> warning[0] = true);
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
                 if (width <= 0 || height <= 0 || (long) width * height > MAX_PIXELS) {
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image dimensions");
                 }
+                // Decode the bounded image, not just its header. Reject reader warnings.
+                var decoded = reader.read(0);
+                if (decoded == null || warning[0] || decoded.getWidth() != width || decoded.getHeight() != height) {
+                    throw invalidImage();
+                }
+                decoded.flush();
                 return type;
             } finally {
                 reader.dispose();
@@ -96,8 +111,33 @@ public class PhotoController {
         }
     }
 
+    // Validate PNG chunk bounds, checksums and terminal structure before decoding.
+    private static void validatePng(byte[] data) {
+        if (data.length < 20) throw invalidImage();
+        ByteBuffer bytes = ByteBuffer.wrap(data);
+        if (bytes.getLong() != 0x89504E470D0A1A0AL) throw invalidImage();
+        boolean first = true;
+        while (bytes.remaining() >= 12) {
+            int length = bytes.getInt();
+            if (length < 0 || length > bytes.remaining() - 8) throw invalidImage();
+            int typeOffset = bytes.position();
+            int type = bytes.getInt();
+            if (first && (type != 0x49484452 || length != 13)) throw invalidImage(); // IHDR
+            first = false;
+            bytes.position(bytes.position() + length);
+            CRC32 crc = new CRC32();
+            crc.update(data, typeOffset, length + 4);
+            if (crc.getValue() != Integer.toUnsignedLong(bytes.getInt())) throw invalidImage();
+            if (type == 0x49454E44) { // IEND
+                if (length != 0 || bytes.hasRemaining()) throw invalidImage();
+                return;
+            }
+        }
+        throw invalidImage();
+    }
+
     private static ResponseStatusException invalidImage() {
-        return new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only readable JPEG and PNG image headers are accepted");
+        return new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Only complete, readable JPEG and PNG images are accepted");
     }
 
     private static String safeFileName(String original, String extension) {
