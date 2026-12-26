@@ -8,7 +8,7 @@ import org.springframework.data.relational.core.mapping.Table;
 @Table("PHOTOS")
 public class Photo {
     @Id
-    private Integer id;
+    private Long id;
 
     @NotEmpty
     private String fileName;
@@ -21,16 +21,16 @@ public class Photo {
     public Photo() {
     }
 
-    public Photo(Integer id, String fileName) {
+    public Photo(Long id, String fileName) {
         this.id = id;
         this.fileName = fileName;
     }
 
-    public Integer getId() {
+    public Long getId() {
         return id;
     }
 
-    public void setId(Integer id) {
+    public void setId(Long id) {
         this.id = id;
     }
 
