@@ -2,58 +2,43 @@
 
 **Nightstar Dev by Josue Noukeu — Learn. Build. Automate. Improve.**
 
-A Java learning project exploring multipart image uploads, metadata persistence and binary file downloads through REST endpoints.
+Local learning project exploring REST uploads, controlled downloads, bounded metadata listing and binary persistence.
 
-## Project status
+## Status
 
-Early backend prototype. The review branch introduces a standard H2 schema, consistent IDs, size and image header/dimension checks, safe filenames, download headers, and local-only server defaults. Runtime verification is pending. Authentication, per-user access control, complete image decoding/verification and malware scanning are not implemented.
+Review branch: JPEG/PNG header and dimension checks, size limits, owner-specific tokens and resource access checks, secure attachment headers, local UI, H2 schema and CI tests are implemented in source. Full Spring/H2 integration execution is pending.
 
-## Technology stack
+Java 25, Spring Boot 4.0.3 (declared), Spring Data JDBC, H2, Maven Wrapper, HTML and JavaScript.
 
-Java 25, Spring Boot 4.0.3 (declared), Spring Web MVC, Spring Data JDBC, H2, Maven Wrapper, HTML and JavaScript. The database is file-based H2, not PostgreSQL.
-
-## Architecture
-
-```text
-Upload page / HTTP client
-    -> PhotoController / DownloadController
-    -> PhotoService
-    -> PhotoRepository
-    -> H2 (metadata and binary content)
+```mermaid
+flowchart LR
+    UI[Local upload and library] -->|owner token| F[Token filter]
+    F --> C[REST controllers]
+    C --> S[Photo service]
+    S --> R[Owner-scoped JDBC repository]
+    R --> DB[(H2 metadata and BLOB)]
 ```
 
-## API in source
+## Local setup
 
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | / | Basic status |
-| GET | /photos | List metadata |
-| GET | /photos/{id} | Retrieve metadata |
-| POST | /photos | Upload JPEG or PNG using multipart field data |
-| GET | /download/{id} | Download attachment |
-| DELETE | /photos/{id} | Delete photo |
-
-## Local development (pending runtime verification)
-
-Prerequisite: JDK 25.
+Set PHOTO_TOKENS in the application process environment as a comma-separated mapping of owner to random URL-safe tokens, e.g. `alice:<random-token>,bob:<different-random-token>` (replace placeholders; each token 32–128 characters). Never commit or share tokens. Reuse an owner name only for the same person; rotating its token preserves owner mapping.
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-On Windows use `.\mvnw.cmd spring-boot:run`. Open `http://127.0.0.1:8080/PhotoUpload.html`.
+Windows: use `.\mvnw.cmd spring-boot:run`. Open http://127.0.0.1:8080/PhotoUpload.html. Enter an owner token, upload a non-sensitive test image, refresh the list, download or delete it. No browser storage of tokens. A new local H2 file `~/nightstar-photos-v2` is used to avoid silently migrating existing photos. Earlier files remain untouched.
 
-The application initializes a new local H2 database at `~/nightstar-photos`. The previous database is not migrated or deleted; back it up separately if you need its data. The H2 console is disabled by default.
+## API
 
-Upload limits: JPEG/PNG, 5 MB per file, up to 25 million pixels. Header/dimension checks are not a guarantee of valid or harmless file contents. Use only non-sensitive test images. The server binds to loopback; do not expose an unauthenticated service externally.
+All photo routes require X-Nightstar-Token: GET /photos (newest 50 metadata only), GET /photos/{id}, POST /photos (multipart data), GET /download/{id}, DELETE /photos/{id}. Unknown owner resources return 404. Uploads are limited to JPEG/PNG, 5 MB, 25 million pixels. Health and upload HTML are accessible without a token on localhost.
 
-## Roadmap
+## Tests
 
-- Validate database startup and upload/download behavior.
-- Add automated REST and persistence tests.
-- Add authentication and owner-based access controls.
-- Evaluate bounded storage, pagination and object storage before deployment.
+`./mvnw verify` runs owner isolation, validation, upload/download/delete HTTP checks using an isolated in-memory H2 database and test-only tokens. GitHub Actions defines a Java 25 verification job. Check live job output before claiming passing integration tests.
 
-## License
+## Storage and security
 
-No license has been selected yet.
+Small bounded files remain in H2 BLOBs; listing queries exclude bytes and cap results. Before external deployment add production identity, rate limits, comprehensive image decoding/scanning, storage quotas, streaming/object storage, backups, TLS and operational monitoring. This local token model is not a production authentication system.
+
+No license selected.

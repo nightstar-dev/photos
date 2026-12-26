@@ -33,26 +33,26 @@ public class PhotoController {
     }
 
     @GetMapping("/photos")
-    public Iterable<Photo> get() {
-        return photoService.get();
+    public Iterable<Photo> get(@RequestAttribute("photoOwner") String owner) {
+        return photoService.get(owner);
     }
 
     @GetMapping("/photos/{id}")
-    public Photo get(@PathVariable Long id) {
-        Photo photo = photoService.get(id);
+    public Photo get(@PathVariable Long id, @RequestAttribute("photoOwner") String owner) {
+        Photo photo = photoService.get(id,owner);
         if (photo == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return photo;
     }
 
     @DeleteMapping("/photos/{id}")
-    public void delete(@PathVariable Long id) {
-        if (!photoService.remove(id)) {
+    public void delete(@PathVariable Long id, @RequestAttribute("photoOwner") String owner) {
+        if (!photoService.remove(id,owner)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }
 
     @PostMapping("/photos")
-    public Photo create(@RequestPart("data") MultipartFile file) throws IOException {
+    public Photo create(@RequestPart("data") MultipartFile file, @RequestAttribute("photoOwner") String owner) throws IOException {
         if (file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image is empty");
         }
@@ -63,7 +63,7 @@ public class PhotoController {
         byte[] data = file.getBytes();
         String type = detectImageType(data);
         String extension = MediaType.IMAGE_PNG_VALUE.equals(type) ? ".png" : ".jpg";
-        return photoService.save(safeFileName(file.getOriginalFilename(), extension), type, data);
+        return photoService.save(safeFileName(file.getOriginalFilename(), extension), type, data, owner);
     }
 
     private static String detectImageType(byte[] data) {
