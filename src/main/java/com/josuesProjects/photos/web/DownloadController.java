@@ -10,7 +10,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class DownloadController {
-
     private final PhotoService photoService;
 
     public DownloadController(PhotoService photoService) {
@@ -18,21 +17,25 @@ public class DownloadController {
     }
 
     @GetMapping("/download/{id}")
-    public ResponseEntity<byte[]> download(@PathVariable Integer id){
-
+    public ResponseEntity<byte[]> download(@PathVariable Long id) {
         Photo photo = photoService.get(id);
         if (photo == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 
-        byte[] data = photo.getData();
+        MediaType type = switch (photo.getContentType() == null ? "" : photo.getContentType()) {
+            case MediaType.IMAGE_PNG_VALUE -> MediaType.IMAGE_PNG;
+            case MediaType.IMAGE_JPEG_VALUE -> MediaType.IMAGE_JPEG;
+            default -> MediaType.APPLICATION_OCTET_STREAM;
+        };
+        String fileName = photo.getFileName();
+        if (fileName == null || !fileName.matches("[A-Za-z0-9_-]{1,100}\\.(png|jpg)")) {
+            fileName = "photo-" + id + ".bin";
+        }
+
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.valueOf(photo.getContentType()));
-         ContentDisposition build = ContentDisposition
-                 .builder("attachment")
-                 .filename(photo.getFileName())
-                 .build();
-        return new ResponseEntity<>(data, headers, HttpStatus.OK);
-
-
+        headers.setContentType(type);
+        headers.setContentDisposition(ContentDisposition.attachment().filename(fileName).build());
+        headers.set("X-Content-Type-Options", "nosniff");
+        headers.setCacheControl("no-store");
+        return new ResponseEntity<>(photo.getData(), headers, HttpStatus.OK);
     }
-
 }
