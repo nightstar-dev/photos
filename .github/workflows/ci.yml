@@ -1,0 +1,53 @@
+name: Photos CI
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: chmod +x mvnw && ./mvnw -B verify
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PHOTO_TOKENS: smoke:photos-smoke-token-00000000000000
+      SPRING_DATASOURCE_URL: jdbc:h2:mem:photos_smoke;DB_CLOSE_DELAY=-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: chmod +x mvnw && ./mvnw -B -DskipTests package
+      - name: Start local demo
+        run: |
+          java -jar "$(find target -maxdepth 1 -name '*.jar' -print -quit)" > "$RUNNER_TEMP/photos.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/photos.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8080/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nightstar-browser" --no-save --ignore-scripts playwright@1.66.1
+          "$RUNNER_TEMP/nightstar-browser/node_modules/.bin/playwright" install --with-deps chromium
+          cp tests/browser-smoke.mjs "$RUNNER_TEMP/nightstar-browser/"
+      - run: node "$RUNNER_TEMP/nightstar-browser/browser-smoke.mjs"
+      - name: Stop local demo
+        if: always()
+        run: |
+          if test -f "$RUNNER_TEMP/photos.pid"; then kill "$(cat "$RUNNER_TEMP/photos.pid")" || true; fi

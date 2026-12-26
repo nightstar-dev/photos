@@ -16,6 +16,12 @@ public class Photo {
     private String contentType;
 
     @JsonIgnore
+    private String ownerName;
+
+    public String getOwnerName() { return ownerName; }
+    public void setOwnerName(String ownerName) { this.ownerName = ownerName; }
+
+    @JsonIgnore
     private byte[] data;
 
     public Photo() {

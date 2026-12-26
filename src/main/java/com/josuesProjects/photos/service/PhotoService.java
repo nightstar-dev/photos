@@ -1,38 +1,26 @@
 package com.josuesProjects.photos.service;
-
 import com.josuesProjects.photos.model.Photo;
 import com.josuesProjects.photos.repository.PhotoRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Transactional
 public class PhotoService {
-    private final PhotoRepository photoRepository;
-
-    public PhotoService(PhotoRepository photoRepository) {
-        this.photoRepository = photoRepository;
+    private final PhotoRepository repository;
+    public PhotoService(PhotoRepository repository){this.repository=repository;}
+    @Transactional(readOnly=true)
+    public Iterable<Photo> get(String owner){return repository.recentByOwner(owner);}
+    @Transactional(readOnly=true)
+    public Photo get(Long id,String owner){return repository.findByIdAndOwnerName(id,owner).orElse(null);}
+    public boolean remove(Long id,String owner){
+        Photo photo=get(id,owner);
+        if(photo==null)return false;
+        repository.delete(photo);return true;
     }
-
-    public Iterable<Photo> get() {
-        return photoRepository.findAll();
-    }
-
-    public Photo get(Long id) {
-        return photoRepository.findById(id).orElse(null);
-    }
-
-    public boolean remove(Long id) {
-        if (!photoRepository.existsById(id)) {
-            return false;
-        }
-        photoRepository.deleteById(id);
-        return true;
-    }
-
-    public Photo save(String fileName, String contentType, byte[] data) {
-        Photo photo = new Photo();
-        photo.setContentType(contentType);
-        photo.setFileName(fileName);
-        photo.setData(data);
-        return photoRepository.save(photo);
+    public Photo save(String fileName,String contentType,byte[] data,String owner){
+        Photo photo=new Photo();
+        photo.setFileName(fileName);photo.setContentType(contentType);photo.setData(data);photo.setOwnerName(owner);
+        return repository.save(photo);
     }
 }
